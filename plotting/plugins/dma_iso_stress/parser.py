@@ -92,7 +92,7 @@ def parse_dma_txt(filepath: Path) -> Dict[int, Tuple[List[float], List[float]]]:
                     temp = _try_float(toks[temp_idx])
                     strain = _try_float(toks[strain_idx])
                     stress = _try_float(toks[stress_idx])
-                    if all(v is not None for v in (temp, strain, stress)):
+                    if temp is not None and strain is not None and stress is not None:
                         temps.append(temp)
                         strains.append(strain)
                         stresses.append(stress)
