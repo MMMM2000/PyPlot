@@ -38,6 +38,22 @@ OriginPro users should also install `originpro`, `numpy`, `pandas`,
 `python-dateutil`, `pytz`, `six`, and `tzdata` inside Origin's embedded Python
 before choosing the Origin backend.
 
+## Optional Python type-check pilot
+
+From the repository root, on either Windows checkout:
+
+```powershell
+uvx --from ty==1.0.0 ty check --config-file ty-pilot.toml
+```
+
+This checks only the offline DMA Iso-Stress text parser, targeting Python 3.14.
+It is a local development check, not a CI gate. The first run may download
+the pinned tool into uv's cache; it does not add ty to PyPlot's dependencies
+or run the app or connect to any instruments. Keep the parser tests as the
+runtime check. To investigate another Python file, pass that explicit path
+instead of the pilot config, with `--python-version 3.14` and the project's
+Python environment if the file imports third-party packages.
+
 ## Tools
 
 - Master Launcher - browse and start every utility from one window with search

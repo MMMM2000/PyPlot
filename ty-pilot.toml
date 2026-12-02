@@ -1,0 +1,6 @@
+# Opt-in configuration: pass --config-file ty-pilot.toml.
+[environment]
+python-version = "3.14"
+
+[src]
+include = ["plotting/plugins/dma_iso_stress/parser.py"]
