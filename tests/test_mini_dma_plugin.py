@@ -654,6 +654,28 @@ def test_strain_current_figure_can_use_global_minimum_as_shared_l0(sample_run: P
         plt.close(fig)
 
 
+@pytest.mark.parametrize("gauge", [None, 100.0])
+def test_shared_plot_and_target_legends_use_distinct_minima(gauge, tmp_path):
+    # For an original 100 mm gauge, the two curves span 80–88 and 110–121 mm.
+    frame = pd.DataFrame({
+        "automation_target_value": [50., 50., 100., 100.],
+        "elapsed_s": range(4), "automation_phase": ["current"] * 4,
+        "current_mA": [1., 2., 1., 2.], "resistance_ohm": [10.] * 4,
+        "strain_pct": [-20., -12., 10., 21.],
+    })
+    run = core.MiniDmaRun(path=tmp_path, measurement_path=tmp_path / "measurement.csv",
+                          frame=frame, sample_name="synthetic", initial_length_mm=gauge)
+    for mode, expected in [(core.STRAIN_BASELINE_GLOBAL_MINIMUM, [[0, 10], [37.5, 51.25]]),
+                           (core.STRAIN_BASELINE_PER_TARGET_MINIMUM, [[0, 10], [0, 10]])]:
+        fig = core.make_strain_current_figure(run, strain_baseline_mode=mode)
+        try:
+            for line, values in zip(fig.axes[0].lines, expected, strict=True):
+                np.testing.assert_allclose(line.get_ydata(), values, atol=1e-10)
+                assert line.get_label().endswith(" / 10%")
+        finally:
+            plt.close(fig)
+
+
 def test_transition_strain_interpolation_uses_heating_and_cooling_legs() -> None:
     current = pd.Series([0.0, 10.0, 20.0, 10.0, 0.0])
     strain = pd.Series([0.0, 1.0, 2.0, 3.0, 4.0])
