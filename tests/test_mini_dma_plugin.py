@@ -418,8 +418,10 @@ def test_make_figures_create_one_line_per_target(sample_run: Path) -> None:
         assert strain_ax.get_xlabel() == "Current [mA] (80 mA = 255 A/mm², d = 20 µm)"
         assert strain_ax.get_ylabel() == "Strain [%] (l₀ = 60 mm)"
         assert resistance_ax.get_ylabel() == "Resistance [Ohm]"
-        assert strain_ax.lines[0].get_label() == "50 MPa / 1.6 g"
-        assert strain_ax.get_legend().get_title().get_text() == "Stress / load"
+        group = core.current_sweep_groups(run.frame)[0][1]
+        target_range = core._strain_from_trace_minimum_length(run, group).max()
+        assert strain_ax.lines[0].get_label() == f"50 MPa / 1.6 g / {core._format_compact_number(target_range)}%"
+        assert strain_ax.get_legend().get_title().get_text() == "Stress / load / strain range"
     finally:
         plt.close(strain_fig)
         plt.close(resistance_fig)
@@ -533,8 +535,8 @@ def test_strain_current_figure_marks_first_overheating_target(tmp_path: Path) ->
     try:
         lines = fig.axes[0].lines
         assert [line.get_label() for line in lines] == [
-            "1st: 20MPa",
-            "50 MPa",
+            "1st: 20MPa / 0.2%",
+            "50 MPa / 0.2%",
         ]
         assert lines[0].get_linestyle() == "--"
         assert lines[0].get_marker() == "D"
@@ -575,8 +577,8 @@ def test_first_overheating_does_not_replace_normal_same_target(tmp_path: Path) -
     try:
         lines = fig.axes[0].lines
         assert [line.get_label() for line in lines] == [
-            "1st: 50MPa",
-            "50 MPa",
+            "1st: 50MPa / 0.2%",
+            "50 MPa / 0.2%",
         ]
         assert lines[0].get_linestyle() == "--"
         assert lines[1].get_linestyle() == "-"

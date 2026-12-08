@@ -493,12 +493,20 @@ def _make_current_figure(
         is_first_overheating = _matches_first_overheating_group(
             first_overheating_target, target, group
         )
+        label = _format_plot_target_label(run, target, group, is_first_overheating=is_first_overheating)
+        if y_column == "strain_pct":
+            lengths = _length_trace_mm(run, group)
+            if lengths is None:
+                # Engineering strain gives lengths in units of the original reference length.
+                lengths = 1.0 + pd.to_numeric(group["strain_pct"], errors="coerce") / 100.0
+            valid = lengths[np.isfinite(lengths)]
+            if len(valid) >= 2 and valid.min() > 0:
+                target_strain = 100.0 * (valid.max() - valid.min()) / valid.min()
+                label += f" / {_format_compact_number(target_strain)}%"
         ax.plot(
             group["current_mA"].to_numpy(dtype=float),
             y_values,
-            label=_format_plot_target_label(
-                run, target, group, is_first_overheating=is_first_overheating
-            ),
+            label=label,
             linewidth=1.8 if is_first_overheating else 1.4,
             linestyle="--" if is_first_overheating else "-",
             marker="D" if is_first_overheating else "o",
@@ -525,7 +533,8 @@ def _make_current_figure(
             label_size=11,
             tick_size=9,
         )
-    ax.legend(loc="best", fontsize=9, title="Stress / load", title_fontsize=9)
+    legend_title = "Stress / load / strain range" if y_column == "strain_pct" else "Stress / load"
+    ax.legend(loc="best", fontsize=9, title=legend_title, title_fontsize=9)
     return fig
 
 
