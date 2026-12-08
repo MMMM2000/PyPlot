@@ -493,12 +493,16 @@ def _make_current_figure(
         is_first_overheating = _matches_first_overheating_group(
             first_overheating_target, target, group
         )
+        label = _format_plot_target_label(run, target, group, is_first_overheating=is_first_overheating)
+        if y_column == "strain_pct":
+            target_strain = _strain_from_trace_minimum_length(run, group)
+            finite = target_strain[np.isfinite(target_strain)]
+            if len(finite) >= 2:
+                label += f" / {_format_compact_number(finite.max())}%"
         ax.plot(
             group["current_mA"].to_numpy(dtype=float),
             y_values,
-            label=_format_plot_target_label(
-                run, target, group, is_first_overheating=is_first_overheating
-            ),
+            label=label,
             linewidth=1.8 if is_first_overheating else 1.4,
             linestyle="--" if is_first_overheating else "-",
             marker="D" if is_first_overheating else "o",
@@ -525,7 +529,8 @@ def _make_current_figure(
             label_size=11,
             tick_size=9,
         )
-    ax.legend(loc="best", fontsize=9, title="Stress / load", title_fontsize=9)
+    legend_title = "Stress / load / strain range" if y_column == "strain_pct" else "Stress / load"
+    ax.legend(loc="best", fontsize=9, title=legend_title, title_fontsize=9)
     return fig
 
 
@@ -797,7 +802,15 @@ def _strain_from_trace_minimum_length(run: MiniDmaRun, group: pd.DataFrame) -> p
             return (length_mm - l0_mm) / l0_mm * 100.0
 
     strain_pct = pd.to_numeric(group["strain_pct"], errors="coerce")
-    return strain_pct - strain_pct.min(skipna=True)
+    return _rebase_engineering_strain(strain_pct, strain_pct.min(skipna=True))
+
+
+def _rebase_engineering_strain(strain_pct: pd.Series, minimum_pct: float) -> pd.Series:
+    # The shortest length is (1 + minimum_pct / 100) times the original gauge.
+    scale = 1.0 + minimum_pct / 100.0
+    if not np.isfinite(scale) or scale <= 0.0:
+        return pd.Series(np.nan, index=strain_pct.index)
+    return (strain_pct - minimum_pct) / scale
 
 
 def _group_l0_mm(run: MiniDmaRun, group: pd.DataFrame) -> float | None:
@@ -824,7 +837,7 @@ def _strain_from_global_minimum_length(
     strain_pct = pd.to_numeric(group["strain_pct"], errors="coerce")
     if global_strain_min is None:
         global_strain_min = float(strain_pct.min(skipna=True))
-    return strain_pct - global_strain_min
+    return _rebase_engineering_strain(strain_pct, global_strain_min)
 
 
 def _length_trace_mm(run: MiniDmaRun, group: pd.DataFrame) -> pd.Series | None:

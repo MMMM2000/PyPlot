@@ -418,8 +418,10 @@ def test_make_figures_create_one_line_per_target(sample_run: Path) -> None:
         assert strain_ax.get_xlabel() == "Current [mA] (80 mA = 255 A/mm², d = 20 µm)"
         assert strain_ax.get_ylabel() == "Strain [%] (l₀ = 60 mm)"
         assert resistance_ax.get_ylabel() == "Resistance [Ohm]"
-        assert strain_ax.lines[0].get_label() == "50 MPa / 1.6 g"
-        assert strain_ax.get_legend().get_title().get_text() == "Stress / load"
+        group = core.current_sweep_groups(run.frame)[0][1]
+        target_range = core._strain_from_trace_minimum_length(run, group).max()
+        assert strain_ax.lines[0].get_label() == f"50 MPa / 1.6 g / {core._format_compact_number(target_range)}%"
+        assert strain_ax.get_legend().get_title().get_text() == "Stress / load / strain range"
     finally:
         plt.close(strain_fig)
         plt.close(resistance_fig)
@@ -533,8 +535,8 @@ def test_strain_current_figure_marks_first_overheating_target(tmp_path: Path) ->
     try:
         lines = fig.axes[0].lines
         assert [line.get_label() for line in lines] == [
-            "1st: 20MPa",
-            "50 MPa",
+            "1st: 20MPa / 0.2%",
+            "50 MPa / 0.2%",
         ]
         assert lines[0].get_linestyle() == "--"
         assert lines[0].get_marker() == "D"
@@ -575,8 +577,8 @@ def test_first_overheating_does_not_replace_normal_same_target(tmp_path: Path) -
     try:
         lines = fig.axes[0].lines
         assert [line.get_label() for line in lines] == [
-            "1st: 50MPa",
-            "50 MPa",
+            "1st: 50MPa / 0.2%",
+            "50 MPa / 0.2%",
         ]
         assert lines[0].get_linestyle() == "--"
         assert lines[1].get_linestyle() == "-"
@@ -650,6 +652,28 @@ def test_strain_current_figure_can_use_global_minimum_as_shared_l0(sample_run: P
         assert any(value > 0.0 for value in minima)
     finally:
         plt.close(fig)
+
+
+@pytest.mark.parametrize("gauge", [None, 100.0])
+def test_shared_plot_and_target_legends_use_distinct_minima(gauge, tmp_path):
+    # For an original 100 mm gauge, the two curves span 80–88 and 110–121 mm.
+    frame = pd.DataFrame({
+        "automation_target_value": [50., 50., 100., 100.],
+        "elapsed_s": range(4), "automation_phase": ["current"] * 4,
+        "current_mA": [1., 2., 1., 2.], "resistance_ohm": [10.] * 4,
+        "strain_pct": [-20., -12., 10., 21.],
+    })
+    run = core.MiniDmaRun(path=tmp_path, measurement_path=tmp_path / "measurement.csv",
+                          frame=frame, sample_name="synthetic", initial_length_mm=gauge)
+    for mode, expected in [(core.STRAIN_BASELINE_GLOBAL_MINIMUM, [[0, 10], [37.5, 51.25]]),
+                           (core.STRAIN_BASELINE_PER_TARGET_MINIMUM, [[0, 10], [0, 10]])]:
+        fig = core.make_strain_current_figure(run, strain_baseline_mode=mode)
+        try:
+            for line, values in zip(fig.axes[0].lines, expected, strict=True):
+                np.testing.assert_allclose(line.get_ydata(), values, atol=1e-10)
+                assert line.get_label().endswith(" / 10%")
+        finally:
+            plt.close(fig)
 
 
 def test_transition_strain_interpolation_uses_heating_and_cooling_legs() -> None:
